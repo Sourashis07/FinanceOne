@@ -12,7 +12,7 @@
 }
 
 .sidebar-header {
-  padding: 16px 16px 24px 16px;
+  padding: 16px 16px 32px 16px;
   border-bottom: 1px solid rgba(59, 130, 246, 0.2);
   display: flex;
   align-items: center;

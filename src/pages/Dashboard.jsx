@@ -15,15 +15,15 @@ const Dashboard = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [expenses, setExpenses] = useState([]);
   const [todayExpenses, setTodayExpenses] = useState([]);
+  const [numberColor, setNumberColor] = useState('#10b981');
+  const [graphLineColor, setGraphLineColor] = useState('#3b82f6');
   const { currentUser } = useAuth();
 
   useEffect(() => {
     if (!currentUser) return;
 
-    const q = query(
-      collection(db, 'expenses'),
-      where('userId', '==', currentUser.uid)
-    );
+    const expensesRef = collection(db, 'expenses', currentUser.uid, 'userExpenses');
+    const q = query(expensesRef, orderBy('createdAt', 'desc'));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const expenseData = snapshot.docs.map(doc => {
@@ -46,6 +46,21 @@ const Dashboard = () => {
     return () => unsubscribe();
   }, [currentUser]);
 
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const settingsRef = doc(db, 'settings', currentUser.uid);
+    const unsubscribe = onSnapshot(settingsRef, (doc) => {
+      if (doc.exists()) {
+        const settings = doc.data();
+        setNumberColor(settings.numberColor || '#10b981');
+        setGraphLineColor(settings.graphLineColor || '#3b82f6');
+      }
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
+
   const handleExpenseAdded = () => {
     // Expenses will be updated automatically via onSnapshot
     setShowAddModal(false);
@@ -53,7 +68,7 @@ const Dashboard = () => {
 
   const handleDeleteExpense = async (expenseId) => {
     try {
-      await deleteDoc(doc(db, 'expenses', expenseId));
+      await deleteDoc(doc(db, 'expenses', currentUser.uid, 'userExpenses', expenseId));
     } catch (error) {
       console.error('Error deleting expense:', error);
     }
@@ -138,7 +153,7 @@ const Dashboard = () => {
                     </button>
                   )}
                 </div>
-                <div className="card-value">{item.value}</div>
+                <div className="card-value" style={{ color: item.value.includes('₹') ? numberColor : undefined }}>{item.value}</div>
                 {item.type === 'today' && (
                   <>
                     <button 
@@ -151,11 +166,11 @@ const Dashboard = () => {
                       {todayExpenses.map((expense, idx) => (
                         <div key={expense.id} className="expense-item">
                           <div className="expense-info">
-                            <span className="expense-reason">{expense.reason}</span>
+                            <span className="expense-reason">{expense.baseCategory} - {expense.subcategory}</span>
                             <span className="expense-time">{expense.time}</span>
                           </div>
                           <div className="expense-actions">
-                            <span className="expense-amount">₹{expense.amount}</span>
+                            <span className="expense-amount" style={{ color: numberColor }}>₹{expense.amount}</span>
                             <button 
                               onClick={() => handleDeleteExpense(expense.id)}
                               className="delete-btn"
@@ -173,7 +188,7 @@ const Dashboard = () => {
                   </>
                 )}
                 {item.type === 'categories' && (
-                  <ExpenseCategoryChart expenses={expenses} darkMode={darkMode} />
+                  <ExpenseCategoryChart expenses={expenses} darkMode={darkMode} graphLineColor={graphLineColor} />
                 )}
               </motion.div>
             ))}

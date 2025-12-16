@@ -21,7 +21,7 @@ ChartJS.register(
   Legend
 );
 
-const ExpenseCategoryChart = ({ expenses, darkMode }) => {
+const ExpenseCategoryChart = ({ expenses, darkMode, graphLineColor = '#3b82f6' }) => {
   const [timeFilter, setTimeFilter] = useState('today');
   const [showDropdown, setShowDropdown] = useState(false);
 
@@ -65,8 +65,8 @@ const ExpenseCategoryChart = ({ expenses, darkMode }) => {
         {
           label: 'Amount Spent (₹)',
           data: amounts,
-          backgroundColor: darkMode ? 'rgba(59, 130, 246, 0.8)' : 'rgba(59, 130, 246, 0.6)',
-          borderColor: '#3b82f6',
+          backgroundColor: `${graphLineColor}${darkMode ? 'CC' : '99'}`,
+          borderColor: graphLineColor,
           borderWidth: 1,
         },
       ],

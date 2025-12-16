@@ -1,0 +1,279 @@
+.expenses {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.expenses.dark {
+  background: #000000;
+  color: white;
+}
+
+.expenses.light {
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.expenses-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: margin-left 0.3s ease;
+}
+
+.expenses-header {
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.dark .expenses-header {
+  background: #000000;
+  border-bottom-color: rgba(59, 130, 246, 0.2);
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.expenses-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.dark .expenses-title {
+  color: white;
+}
+
+.theme-btn {
+  padding: 8px;
+  border-radius: 8px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #64748b;
+}
+
+.theme-btn:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+.dark .theme-btn {
+  color: #94a3b8;
+}
+
+.dark .theme-btn:hover {
+  background: rgba(59, 130, 246, 0.1);
+  color: white;
+}
+
+.expenses-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.expenses-nav {
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0 24px;
+  display: flex;
+  gap: 0;
+}
+
+.dark .expenses-nav {
+  background: #000000;
+  border-bottom-color: rgba(59, 130, 246, 0.2);
+}
+
+.nav-tab {
+  padding: 16px 24px;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-weight: 500;
+  color: #64748b;
+  transition: all 0.2s;
+}
+
+.nav-tab:hover {
+  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.05);
+}
+
+.nav-tab.active {
+  color: #3b82f6;
+  border-bottom-color: #3b82f6;
+}
+
+.dark .nav-tab {
+  color: #94a3b8;
+}
+
+.dark .nav-tab:hover {
+  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.monthly-expenses {
+  padding: 24px;
+}
+
+.chart-section {
+  margin-bottom: 32px;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.chart-section h3 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0;
+}
+
+.dark .chart-section h3 {
+  color: white;
+}
+
+.date-selector {
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: white;
+  color: #1e293b;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.date-selector:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.dark .date-selector {
+  background: #1e293b;
+  border-color: rgba(59, 130, 246, 0.2);
+  color: white;
+}
+
+.dark .date-selector:focus {
+  border-color: #3b82f6;
+}
+
+.chart-container {
+  height: 300px;
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e2e8f0;
+}
+
+.dark .chart-container {
+  background: #000000;
+  border-color: rgba(59, 130, 246, 0.2);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+.stat-card {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e2e8f0;
+}
+
+.dark .stat-card {
+  background: #000000;
+  border-color: rgba(59, 130, 246, 0.2);
+}
+
+.stat-card h4 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 16px;
+}
+
+.dark .stat-card h4 {
+  color: white;
+}
+
+.category-list, .expense-list, .recurring-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.category-item, .expense-item, .recurring-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  background: rgba(59, 130, 246, 0.05);
+  border-radius: 8px;
+}
+
+.dark .category-item, .dark .expense-item, .dark .recurring-item {
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.category-name, .expense-reason, .recurring-name {
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.dark .category-name, .dark .expense-reason, .dark .recurring-name {
+  color: white;
+}
+
+.category-amount, .expense-amount, .recurring-amount {
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+.no-data {
+  text-align: center;
+  color: #94a3b8;
+  font-style: italic;
+  padding: 20px;
+}
+
+.yearly-expenses {
+  padding: 24px;
+}
+
+.expense-analysis {
+  padding: 40px;
+  text-align: center;
+}
+
+.expense-analysis h3 {
+  font-size: 2rem;
+  color: #3b82f6;
+}
