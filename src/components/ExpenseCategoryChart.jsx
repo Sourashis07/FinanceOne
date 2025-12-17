@@ -52,12 +52,18 @@ const ExpenseCategoryChart = ({ expenses, darkMode, graphLineColor = '#3b82f6' }
     const categoryTotals = {};
 
     filteredExpenses.forEach(expense => {
-      const category = expense.category?.main || 'Others';
+      // Use the main category (Food & Drinks, Entertainment, etc.)
+      const category = expense.category || 'Others';
       categoryTotals[category] = (categoryTotals[category] || 0) + expense.amount;
     });
 
-    const categories = Object.keys(categoryTotals);
-    const amounts = Object.values(categoryTotals);
+    // Sort categories by amount (highest first)
+    const sortedEntries = Object.entries(categoryTotals)
+      .sort(([,a], [,b]) => b - a)
+      .slice(0, 6); // Show top 6 categories
+
+    const categories = sortedEntries.map(([category]) => category);
+    const amounts = sortedEntries.map(([, amount]) => amount);
 
     return {
       labels: categories,

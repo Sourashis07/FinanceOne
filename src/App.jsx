@@ -4,6 +4,8 @@ import Landing from './pages/Landing';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
 import Expenses from './pages/Expenses';
+import SavingGoals from './pages/SavingGoals';
+import Reminders from './pages/Reminders';
 import CategoryManagement from './pages/CategoryManagement';
 import Settings from './pages/Settings';
 
@@ -43,6 +45,16 @@ function App() {
                 <Expenses />
               </ProtectedRoute>
             } />
+            <Route path="/saving-goals" element={
+              <ProtectedRoute>
+                <SavingGoals />
+              </ProtectedRoute>
+            } />
+            <Route path="/reminders" element={
+              <ProtectedRoute>
+                <Reminders />
+              </ProtectedRoute>
+            } />
             <Route path="/category-management" element={
               <ProtectedRoute>
                 <CategoryManagement />
@@ -51,6 +63,11 @@ function App() {
             <Route path="/settings" element={
               <ProtectedRoute>
                 <Settings />
+              </ProtectedRoute>
+            } />
+            <Route path="/split-bills" element={
+              <ProtectedRoute>
+                <div>Split Bills - Coming Soon</div>
               </ProtectedRoute>
             } />
           </Routes>

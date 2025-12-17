@@ -12,6 +12,7 @@
 .expenses.light {
   background: #f8fafc;
   color: #1e293b;
+  min-height: 100vh;
 }
 
 .expenses-content {
@@ -189,6 +190,10 @@
   border: 1px solid #e2e8f0;
 }
 
+.category-line-chart {
+  height: 400px;
+}
+
 .dark .chart-container {
   background: #000000;
   border-color: rgba(59, 130, 246, 0.2);
@@ -276,4 +281,127 @@
 .expense-analysis h3 {
   font-size: 2rem;
   color: #3b82f6;
+}
+
+/* Investment Styles */
+.monthly-investments, .yearly-investments {
+  padding: 24px;
+}
+
+.investment-table {
+  margin-top: 32px;
+}
+
+.investment-table h4 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 16px;
+}
+
+.dark .investment-table h4 {
+  color: white;
+}
+
+.table-container {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e2e8f0;
+}
+
+.dark .table-container {
+  background: #000000;
+  border-color: rgba(59, 130, 246, 0.2);
+}
+
+.modern-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.modern-table thead {
+  background: #f8fafc;
+}
+
+.dark .modern-table thead {
+  background: #1e293b;
+}
+
+.modern-table th {
+  padding: 16px;
+  text-align: left;
+  font-weight: 600;
+  color: #374151;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.dark .modern-table th {
+  color: #d1d5db;
+  border-bottom-color: rgba(59, 130, 246, 0.2);
+}
+
+.modern-table td {
+  padding: 16px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #64748b;
+}
+
+.dark .modern-table td {
+  border-bottom-color: rgba(59, 130, 246, 0.1);
+  color: #94a3b8;
+}
+
+.modern-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.dark .modern-table tbody tr:hover {
+  background: #1e293b;
+}
+
+.type-badge {
+  background: #3b82f6;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.amount-cell {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.rank-cell {
+  font-weight: 700;
+  color: #3b82f6;
+}
+
+.dark .rank-cell {
+  color: #60a5fa;
+}
+
+.modern-table .no-data {
+  text-align: center;
+  padding: 40px;
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.expense-table {
+  margin-top: 32px;
+}
+
+.expense-table h4 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 16px;
+}
+
+.dark .expense-table h4 {
+  color: white;
 }

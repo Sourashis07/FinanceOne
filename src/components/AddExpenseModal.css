@@ -20,6 +20,38 @@
   overflow-y: auto;
 }
 
+/* Modern scrollbar styling */
+.modal-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.modal-content::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+.modal-content::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.modal-content::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.dark .modal-content::-webkit-scrollbar-track {
+  background: #334155;
+}
+
+.dark .modal-content::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
+.dark .modal-content::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
 .dark .modal-content {
   background: #1e293b;
   color: white;
@@ -126,6 +158,98 @@
 
 .btn-add-sub:hover {
   background: #059669;
+}
+
+.reason-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* Modern scrollbar for reason dropdown */
+.reason-dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+
+.reason-dropdown::-webkit-scrollbar-track {
+  background: #f8fafc;
+  border-radius: 3px;
+}
+
+.reason-dropdown::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 3px;
+}
+
+.reason-dropdown::-webkit-scrollbar-thumb:hover {
+  background: #cbd5e1;
+}
+
+.dark .reason-dropdown::-webkit-scrollbar-track {
+  background: #475569;
+}
+
+.dark .reason-dropdown::-webkit-scrollbar-thumb {
+  background: #64748b;
+}
+
+.dark .reason-dropdown::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.dark .reason-dropdown {
+  background: #374151;
+  border-color: #4b5563;
+}
+
+.reason-dropdown-item {
+  padding: 0.75rem;
+  cursor: pointer;
+  border-bottom: 1px solid #f3f4f6;
+  transition: all 0.2s;
+}
+
+.reason-dropdown-item:hover {
+  background: #f9fafb;
+}
+
+.reason-dropdown-item:last-child {
+  border-bottom: none;
+}
+
+.dark .reason-dropdown-item {
+  border-bottom-color: #4b5563;
+}
+
+.dark .reason-dropdown-item:hover {
+  background: #4b5563;
+}
+
+.reason-item-name {
+  font-weight: 500;
+  color: #1f2937;
+  margin-bottom: 0.25rem;
+}
+
+.dark .reason-item-name {
+  color: #f9fafb;
+}
+
+.reason-item-path {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.dark .reason-item-path {
+  color: #9ca3af;
 }
 
 .form-row {

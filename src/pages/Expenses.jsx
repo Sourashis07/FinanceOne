@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Sun, Moon } from 'lucide-react';
 import { Line } from 'react-chartjs-2';
-import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../contexts/AuthContext';
 import Sidebar from '../components/Sidebar';
@@ -33,10 +33,12 @@ const Expenses = () => {
   const [darkMode, setDarkMode] = useState(true);
   const [activeTab, setActiveTab] = useState('monthly');
   const [expenses, setExpenses] = useState([]);
+  const [investments, setInvestments] = useState([]);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [graphLineColor, setGraphLineColor] = useState('#3b82f6');
   const [numberColor, setNumberColor] = useState('#10b981');
+  const [categories, setCategories] = useState({});
   const { currentUser } = useAuth();
 
   useEffect(() => {
@@ -72,10 +74,42 @@ const Expenses = () => {
     return () => unsubscribe();
   }, [currentUser]);
 
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const investmentsRef = collection(db, 'investments', currentUser.uid, 'userInvestments');
+    const q = query(investmentsRef);
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const investmentData = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        createdAt: doc.data().createdAt?.toDate ? doc.data().createdAt.toDate() : new Date(doc.data().createdAt)
+      }));
+      setInvestments(investmentData);
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const categoriesRef = doc(db, 'categories', currentUser.uid);
+    const unsubscribe = onSnapshot(categoriesRef, (doc) => {
+      if (doc.exists()) {
+        setCategories(doc.data().categories || {});
+      }
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
+
   const getMonthlyLineData = () => {
     const monthlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedMonth));
     
-    const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+    const [year, month] = selectedMonth.split('-');
+    const daysInMonth = new Date(parseInt(year), parseInt(month), 0).getDate();
     const dailyTotals = Array(daysInMonth).fill(0);
     
     monthlyExpenses.forEach(expense => {
@@ -98,6 +132,46 @@ const Expenses = () => {
     };
   };
 
+  const getCategoryLineData = () => {
+    const monthlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedMonth) && exp.category !== 'General');
+    
+    const [year, month] = selectedMonth.split('-');
+    const daysInMonth = new Date(parseInt(year), parseInt(month), 0).getDate();
+    
+    // Get all categories from user's category management (includes custom categories)
+    const allCategories = Object.keys(categories).length > 0 ? Object.keys(categories) : [];
+    
+    // Add 'Others' for expenses that don't match any defined category
+    const finalCategories = [...allCategories, 'Others'];
+    const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#84cc16', '#f97316', '#64748b'];
+    
+    // Create daily totals for each broad category
+    const categoryData = {};
+    finalCategories.forEach(category => {
+      categoryData[category] = Array(daysInMonth).fill(0);
+    });
+    
+    monthlyExpenses.forEach(expense => {
+      const day = parseInt(expense.date.split('-')[2]) - 1;
+      const category = expense.category && finalCategories.includes(expense.category) ? expense.category : 'Others';
+      categoryData[category][day] += expense.amount;
+    });
+    
+    const datasets = finalCategories.map((category, index) => ({
+      label: category,
+      data: categoryData[category],
+      borderColor: colors[index % colors.length],
+      backgroundColor: `${colors[index % colors.length]}20`,
+      tension: 0.4,
+      fill: false,
+    }));
+    
+    return {
+      labels: Array.from({length: daysInMonth}, (_, i) => i + 1),
+      datasets,
+    };
+  };
+
   const getTopExpenses = () => {
     const monthlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedMonth));
     return monthlyExpenses
@@ -105,29 +179,41 @@ const Expenses = () => {
       .slice(0, 5);
   };
 
+  const getLast7DaysExpenses = () => {
+    const today = new Date();
+    const last7Days = [];
+    
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(today.getDate() - i);
+      last7Days.push(date.toISOString().split('T')[0]);
+    }
+    
+    return expenses
+      .filter(exp => {
+        return last7Days.includes(exp.date) && exp.category !== 'General';
+      })
+      .sort((a, b) => {
+        const dateTimeA = new Date(a.date + ' ' + (a.time || '00:00'));
+        const dateTimeB = new Date(b.date + ' ' + (b.time || '00:00'));
+        return dateTimeB - dateTimeA;
+      });
+  };
+
   const getCategoryTotals = () => {
-    const monthlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedMonth));
+    const monthlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedMonth) && exp.category !== 'General');
     const categoryTotals = {};
     
     monthlyExpenses.forEach(expense => {
-      const category = expense.baseCategory || 'Others';
+      const allCategories = Object.keys(categories).length > 0 ? Object.keys(categories) : [];
+      const finalCategories = [...allCategories, 'Others'];
+      const category = expense.category && finalCategories.includes(expense.category) ? expense.category : 'Others';
       categoryTotals[category] = (categoryTotals[category] || 0) + expense.amount;
     });
     
     return Object.entries(categoryTotals)
       .sort(([,a], [,b]) => b - a)
       .slice(0, 5);
-  };
-
-  const getRecurringExpenses = () => {
-    const monthlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedMonth));
-    return monthlyExpenses.filter(exp => 
-      exp.subcategory.toLowerCase().includes('subscription') ||
-      exp.subcategory.toLowerCase().includes('streaming') ||
-      exp.subcategory.toLowerCase().includes('emi') ||
-      exp.category.toLowerCase().includes('netflix') ||
-      exp.category.toLowerCase().includes('spotify')
-    );
   };
 
   const getYearlyLineData = () => {
@@ -156,44 +242,81 @@ const Expenses = () => {
     };
   };
 
-  const getYearlyTopExpenses = () => {
-    const yearlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedYear.toString()));
-    return yearlyExpenses
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5);
-  };
-
-  const getYearlyCategoryTotals = () => {
-    const yearlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedYear.toString()));
-    const categoryTotals = {};
+  const getMonthlyInvestmentData = () => {
+    const monthlyInvestments = investments.filter(inv => inv.date.startsWith(selectedMonth));
     
-    yearlyExpenses.forEach(expense => {
-      const category = expense.baseCategory || 'Others';
-      categoryTotals[category] = (categoryTotals[category] || 0) + expense.amount;
+    const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+    const dailyTotals = Array(daysInMonth).fill(0);
+    
+    monthlyInvestments.forEach(investment => {
+      const day = parseInt(investment.date.split('-')[2]) - 1;
+      dailyTotals[day] += investment.amount;
     });
     
-    return Object.entries(categoryTotals)
-      .sort(([,a], [,b]) => b - a)
-      .slice(0, 5);
+    return {
+      labels: Array.from({length: daysInMonth}, (_, i) => i + 1),
+      datasets: [
+        {
+          label: 'Daily Investments',
+          data: dailyTotals,
+          borderColor: '#10b981',
+          backgroundColor: '#10b98120',
+          tension: 0.4,
+          fill: true,
+        },
+      ],
+    };
   };
 
-  const getYearlyRecurringExpenses = () => {
-    const yearlyExpenses = expenses.filter(exp => exp.date.startsWith(selectedYear.toString()));
-    return yearlyExpenses.filter(exp => 
-      exp.subcategory.toLowerCase().includes('subscription') ||
-      exp.subcategory.toLowerCase().includes('streaming') ||
-      exp.subcategory.toLowerCase().includes('emi') ||
-      exp.category.toLowerCase().includes('netflix') ||
-      exp.category.toLowerCase().includes('spotify')
-    );
+  const getYearlyInvestmentData = () => {
+    const yearlyInvestments = investments.filter(inv => inv.date.startsWith(selectedYear.toString()));
+    
+    const monthlyTotals = Array(12).fill(0);
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    
+    yearlyInvestments.forEach(investment => {
+      const month = parseInt(investment.date.split('-')[1]) - 1;
+      monthlyTotals[month] += investment.amount;
+    });
+    
+    return {
+      labels: monthNames,
+      datasets: [
+        {
+          label: 'Monthly Investments',
+          data: monthlyTotals,
+          borderColor: '#10b981',
+          backgroundColor: '#10b98120',
+          tension: 0.4,
+          fill: true,
+        },
+      ],
+    };
   };
 
-  const getChartOptions = (xAxisTitle) => ({
+  const getMonthlyInvestments = () => {
+    return investments.filter(inv => inv.date.startsWith(selectedMonth))
+      .sort((a, b) => new Date(b.date) - new Date(a.date));
+  };
+
+  const getTopYearlyInvestments = () => {
+    return investments.filter(inv => inv.date.startsWith(selectedYear.toString()))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 10);
+  };
+
+  const getChartOptions = (xAxisTitle, showLegend = false) => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        display: false,
+        display: showLegend,
+        position: 'top',
+        labels: {
+          color: darkMode ? '#94a3b8' : '#64748b',
+          usePointStyle: true,
+          padding: 20,
+        },
       },
     },
     scales: {
@@ -232,7 +355,8 @@ const Expenses = () => {
   const tabs = [
     { id: 'monthly', label: 'Monthly Expenses' },
     { id: 'yearly', label: 'Yearly Expenses' },
-    { id: 'analysis', label: 'Expense Analysis' }
+    { id: 'investment-monthly', label: 'Investment Monthly' },
+    { id: 'investment-yearly', label: 'Investment Yearly' }
   ];
 
   return (
@@ -242,7 +366,7 @@ const Expenses = () => {
       <div className={`expenses-content ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`} style={{ marginLeft: sidebarOpen ? '256px' : '80px' }}>
         <header className="expenses-header">
           <div className="header-left">
-            <h1 className="expenses-title">Expenses</h1>
+            <h1 className="expenses-title">Expenses & Investment</h1>
           </div>
           
           <motion.button
@@ -290,48 +414,51 @@ const Expenses = () => {
                   </select>
                 </div>
                 <div className="chart-container">
-                  <Line data={getMonthlyLineData()} options={getChartOptions('Day of Month')} />
+                  <Line data={getMonthlyLineData()} options={getChartOptions('Day of Month', false)} />
                 </div>
               </div>
               
-              <div className="stats-grid">
-                <div className="stat-card">
-                  <h4>Expense Categories</h4>
-                  <div className="category-list">
-                    {getCategoryTotals().map(([category, amount], index) => (
-                      <div key={index} className="category-item">
-                        <span className="category-name">{category}</span>
-                        <span className="category-amount" style={{ color: numberColor }}>₹{amount}</span>
-                      </div>
-                    ))}
-                  </div>
+              <div className="chart-section">
+                <div className="chart-header">
+                  <h3>Daily Expenses by Category</h3>
                 </div>
-                
-                <div className="stat-card">
-                  <h4>Top 5 Expenses</h4>
-                  <div className="expense-list">
-                    {getTopExpenses().map((expense, index) => (
-                      <div key={index} className="expense-item">
-                        <span className="expense-reason">{expense.baseCategory} - {expense.subcategory}</span>
-                        <span className="expense-amount" style={{ color: numberColor }}>₹{expense.amount}</span>
-                      </div>
-                    ))}
-                  </div>
+                <div className="chart-container category-line-chart">
+                  <Line data={getCategoryLineData()} options={getChartOptions('Day of Month', true)} />
                 </div>
-                
-                <div className="stat-card">
-                  <h4>Recurring Expenses</h4>
-                  <div className="recurring-list">
-                    {getRecurringExpenses().map((expense, index) => (
-                      <div key={index} className="recurring-item">
-                        <span className="recurring-name">{expense.baseCategory} - {expense.subcategory}</span>
-                        <span className="recurring-amount" style={{ color: numberColor }}>₹{expense.amount}</span>
-                      </div>
-                    ))}
-                    {getRecurringExpenses().length === 0 && (
-                      <p className="no-data">No recurring expenses found</p>
-                    )}
-                  </div>
+              </div>
+              
+              <div className="expense-table">
+                <h4>Last 7 Days Expenses</h4>
+                <div className="table-container">
+                  <table className="modern-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Reason</th>
+                        <th>Category</th>
+                        <th>Subcategory</th>
+                        <th>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {getLast7DaysExpenses().map((expense, index) => (
+                        <tr key={expense.id || index}>
+                          <td>{new Date(expense.date).toLocaleDateString()}</td>
+                          <td>{expense.time || 'N/A'}</td>
+                          <td>{expense.reason || expense.baseCategory || 'N/A'}</td>
+                          <td>{expense.category || 'N/A'}</td>
+                          <td>{expense.subcategory || 'N/A'}</td>
+                          <td className="amount-cell" style={{ color: numberColor }}>₹{expense.amount ? expense.amount.toLocaleString() : '0'}</td>
+                        </tr>
+                      ))}
+                      {getLast7DaysExpenses().length === 0 && (
+                        <tr>
+                          <td colSpan="6" className="no-data">No expenses found in the last 7 days</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -356,56 +483,126 @@ const Expenses = () => {
                   </select>
                 </div>
                 <div className="chart-container">
-                  <Line data={getYearlyLineData()} options={getChartOptions('Month')} />
-                </div>
-              </div>
-              
-              <div className="stats-grid">
-                <div className="stat-card">
-                  <h4>Expense Categories</h4>
-                  <div className="category-list">
-                    {getYearlyCategoryTotals().map(([category, amount], index) => (
-                      <div key={index} className="category-item">
-                        <span className="category-name">{category}</span>
-                        <span className="category-amount" style={{ color: numberColor }}>₹{amount}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                
-                <div className="stat-card">
-                  <h4>Top 5 Expenses</h4>
-                  <div className="expense-list">
-                    {getYearlyTopExpenses().map((expense, index) => (
-                      <div key={index} className="expense-item">
-                        <span className="expense-reason">{expense.baseCategory} - {expense.subcategory}</span>
-                        <span className="expense-amount" style={{ color: numberColor }}>₹{expense.amount}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                
-                <div className="stat-card">
-                  <h4>Recurring Expenses</h4>
-                  <div className="recurring-list">
-                    {getYearlyRecurringExpenses().map((expense, index) => (
-                      <div key={index} className="recurring-item">
-                        <span className="recurring-name">{expense.baseCategory} - {expense.subcategory}</span>
-                        <span className="recurring-amount" style={{ color: numberColor }}>₹{expense.amount}</span>
-                      </div>
-                    ))}
-                    {getYearlyRecurringExpenses().length === 0 && (
-                      <p className="no-data">No recurring expenses found</p>
-                    )}
-                  </div>
+                  <Line data={getYearlyLineData()} options={getChartOptions('Month', false)} />
                 </div>
               </div>
             </div>
           )}
           
-          {activeTab === 'analysis' && (
-            <div className="expense-analysis">
-              <h3>Expense Analysis - Coming Soon</h3>
+          {activeTab === 'investment-monthly' && (
+            <div className="monthly-investments">
+              <div className="chart-section">
+                <div className="chart-header">
+                  <h3>Monthly Investment Trend</h3>
+                  <select 
+                    value={selectedMonth} 
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="date-selector"
+                  >
+                    {Array.from({length: 12}, (_, i) => {
+                      const date = new Date();
+                      date.setMonth(date.getMonth() - i);
+                      const monthYear = date.toISOString().slice(0, 7);
+                      const monthName = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                      return (
+                        <option key={monthYear} value={monthYear}>{monthName}</option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div className="chart-container">
+                  <Line data={getMonthlyInvestmentData()} options={getChartOptions('Day of Month', false)} />
+                </div>
+              </div>
+              
+              <div className="investment-table">
+                <h4>Monthly Investment Records</h4>
+                <div className="table-container">
+                  <table className="modern-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Goal</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {getMonthlyInvestments().map((investment, index) => (
+                        <tr key={index}>
+                          <td>{new Date(investment.date).toLocaleDateString()}</td>
+                          <td>{investment.goalName}</td>
+                          <td><span className="type-badge">{investment.goalType}</span></td>
+                          <td className="amount-cell" style={{ color: numberColor }}>₹{investment.amount.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                      {getMonthlyInvestments().length === 0 && (
+                        <tr>
+                          <td colSpan="4" className="no-data">No investments found for this month</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {activeTab === 'investment-yearly' && (
+            <div className="yearly-investments">
+              <div className="chart-section">
+                <div className="chart-header">
+                  <h3>Yearly Investment Trend</h3>
+                  <select 
+                    value={selectedYear} 
+                    onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                    className="date-selector"
+                  >
+                    {Array.from({length: 5}, (_, i) => {
+                      const year = new Date().getFullYear() - i;
+                      return (
+                        <option key={year} value={year}>{year}</option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div className="chart-container">
+                  <Line data={getYearlyInvestmentData()} options={getChartOptions('Month', false)} />
+                </div>
+              </div>
+              
+              <div className="investment-table">
+                <h4>Top 10 Biggest Investments of the Year</h4>
+                <div className="table-container">
+                  <table className="modern-table">
+                    <thead>
+                      <tr>
+                        <th>Rank</th>
+                        <th>Date</th>
+                        <th>Goal</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {getTopYearlyInvestments().map((investment, index) => (
+                        <tr key={index}>
+                          <td className="rank-cell">#{index + 1}</td>
+                          <td>{new Date(investment.date).toLocaleDateString()}</td>
+                          <td>{investment.goalName}</td>
+                          <td><span className="type-badge">{investment.goalType}</span></td>
+                          <td className="amount-cell" style={{ color: numberColor }}>₹{investment.amount.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                      {getTopYearlyInvestments().length === 0 && (
+                        <tr>
+                          <td colSpan="5" className="no-data">No investments found for this year</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
         </main>

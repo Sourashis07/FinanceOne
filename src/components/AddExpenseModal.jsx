@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { collection, addDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, addDoc, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
 import './AddExpenseModal.css';
 
 const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
   const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
   const [category, setCategory] = useState('');
   const [subcategory, setSubcategory] = useState('');
   const [baseCategory, setBaseCategory] = useState('');
@@ -16,16 +16,24 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
   const [time, setTime] = useState(new Date().toTimeString().slice(0, 5));
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState({});
-  const [showNewCategoryModal, setShowNewCategoryModal] = useState(false);
-  const [showNewSubcategoryModal, setShowNewSubcategoryModal] = useState(false);
-  const [showNewBaseCategoryModal, setShowNewBaseCategoryModal] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [newSubcategoryName, setNewSubcategoryName] = useState('');
-  const [newBaseCategoryName, setNewBaseCategoryName] = useState('');
-  const [selectedCategoryForNewSub, setSelectedCategoryForNewSub] = useState('');
-  const [selectedSubForNewBase, setSelectedSubForNewBase] = useState('');
+  const [showReasonDropdown, setShowReasonDropdown] = useState(false);
+  const [filteredBaseCategories, setFilteredBaseCategories] = useState([]);
   const { currentUser } = useAuth();
-  const navigate = useNavigate();
+
+  // Clear form when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setAmount('');
+      setReason('');
+      setCategory('');
+      setSubcategory('');
+      setBaseCategory('');
+      setDate(new Date().toISOString().split('T')[0]);
+      setTime(new Date().toTimeString().slice(0, 5));
+      setShowReasonDropdown(false);
+      setFilteredBaseCategories([]);
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -33,135 +41,119 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
     const categoriesRef = doc(db, 'categories', currentUser.uid);
     const unsubscribe = onSnapshot(categoriesRef, (doc) => {
       if (doc.exists()) {
-        setCategories(doc.data());
+        setCategories(doc.data().categories || {});
       }
     });
 
     return () => unsubscribe();
   }, [currentUser]);
 
-  // Get all main categories from Firestore (Food & Drinks, Transport, etc.)
+  // Get all base categories with their hierarchy for search
+  const getAllBaseCategoriesWithHierarchy = () => {
+    const baseCategories = [];
+    
+    Object.entries(categories).forEach(([catName, catData]) => {
+      if (catData.subcategories) {
+        Object.entries(catData.subcategories).forEach(([subName, baseList]) => {
+          if (Array.isArray(baseList)) {
+            baseList.forEach(baseName => {
+              baseCategories.push({
+                baseCategory: baseName,
+                subcategory: subName,
+                category: catName
+              });
+            });
+          }
+        });
+      }
+    });
+    
+    return baseCategories;
+  };
+
+  // Filter base categories based on reason input
+  const filterBaseCategories = (searchTerm) => {
+    if (!searchTerm.trim()) return [];
+    
+    const allBaseCategories = getAllBaseCategoriesWithHierarchy();
+    return allBaseCategories
+      .filter(item => 
+        item.baseCategory.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+      .slice(0, 10); // Limit to 10 results
+  };
+
+  // Get all main categories from Firestore
   const getAllCategories = () => {
     if (!categories || Object.keys(categories).length === 0) return [];
     return Object.keys(categories).sort();
   };
 
-  // Get subcategories for selected category (Fast Food, Food Delivery, etc.)
+  // Get subcategories for selected category
   const getSubcategoriesForCategory = (selectedCategory) => {
-    if (!categories || !selectedCategory || !categories[selectedCategory]) return [];
-    return Object.keys(categories[selectedCategory]).sort();
+    if (!categories || !selectedCategory || !categories[selectedCategory] || !categories[selectedCategory].subcategories) return [];
+    return Object.keys(categories[selectedCategory].subcategories).sort();
   };
 
-  // Get base categories for selected category and subcategory (KFC, McDonald's, etc.)
+  // Get base categories for selected category and subcategory
   const getBaseCategoriesForSubcategory = (selectedCategory, selectedSubcategory) => {
     if (!categories || !selectedCategory || !selectedSubcategory || 
-        !categories[selectedCategory] || !categories[selectedCategory][selectedSubcategory]) return [];
-    return categories[selectedCategory][selectedSubcategory].sort();
+        !categories[selectedCategory] || 
+        !categories[selectedCategory].subcategories || 
+        !categories[selectedCategory].subcategories[selectedSubcategory]) return [];
+    return categories[selectedCategory].subcategories[selectedSubcategory].sort();
   };
 
 
 
-  const handleCategoryChange = (value) => {
-    if (value === 'NEW') {
-      setShowNewCategoryModal(true);
-      return;
+  const handleReasonChange = (value) => {
+    setReason(value);
+    
+    if (value.trim()) {
+      const filtered = filterBaseCategories(value);
+      setFilteredBaseCategories(filtered);
+      setShowReasonDropdown(filtered.length > 0);
+    } else {
+      setFilteredBaseCategories([]);
+      setShowReasonDropdown(false);
     }
+  };
+
+  const handleReasonSelect = (item) => {
+    setReason(item.baseCategory);
+    setCategory(item.category);
+    setSubcategory(item.subcategory);
+    setBaseCategory(item.baseCategory);
+    setShowReasonDropdown(false);
+    setFilteredBaseCategories([]);
+  };
+
+  const handleCategoryChange = (value) => {
     setCategory(value);
-    setSubcategory(''); // Reset subcategory when category changes
-    setBaseCategory(''); // Reset base category when category changes
+    setSubcategory('');
+    setBaseCategory('');
   };
 
   const handleSubcategoryChange = (value) => {
-    if (value === 'NEW') {
-      setSelectedCategoryForNewSub(category);
-      setShowNewSubcategoryModal(true);
-      return;
-    }
     setSubcategory(value);
-    setBaseCategory(''); // Reset base category when subcategory changes
+    setBaseCategory('');
   };
 
   const handleBaseCategoryChange = (value) => {
-    if (value === 'NEW') {
-      setShowNewBaseCategoryModal(true);
-      return;
-    }
     setBaseCategory(value);
   };
 
-  const createNewCategory = async () => {
-    if (!newCategoryName.trim()) return;
-    
-    try {
-      const updatedCategories = { ...categories };
-      updatedCategories[newCategoryName.trim()] = {};
-      
-      const categoriesRef = doc(db, 'categories', currentUser.uid);
-      await setDoc(categoriesRef, updatedCategories);
-      
-      setCategory(newCategoryName.trim());
-      setNewCategoryName('');
-      setShowNewCategoryModal(false);
-    } catch (error) {
-      console.error('Error creating category:', error);
-    }
-  };
 
-  const createNewSubcategory = async () => {
-    if (!newSubcategoryName.trim() || !selectedCategoryForNewSub) return;
-    
-    try {
-      const updatedCategories = { ...categories };
-      if (!updatedCategories[selectedCategoryForNewSub]) {
-        updatedCategories[selectedCategoryForNewSub] = {};
-      }
-      updatedCategories[selectedCategoryForNewSub][newSubcategoryName.trim()] = [];
-      
-      const categoriesRef = doc(db, 'categories', currentUser.uid);
-      await setDoc(categoriesRef, updatedCategories);
-      
-      setSubcategory(newSubcategoryName.trim());
-      setBaseCategory(''); // Reset base category
-      setNewSubcategoryName('');
-      setSelectedCategoryForNewSub('');
-      setShowNewSubcategoryModal(false);
-    } catch (error) {
-      console.error('Error creating subcategory:', error);
-    }
-  };
-
-  const createNewBaseCategory = async () => {
-    if (!newBaseCategoryName.trim() || !category || !subcategory) return;
-    
-    try {
-      const updatedCategories = { ...categories };
-      if (!updatedCategories[category]) {
-        updatedCategories[category] = {};
-      }
-      if (!updatedCategories[category][subcategory]) {
-        updatedCategories[category][subcategory] = [];
-      }
-      updatedCategories[category][subcategory].push(newBaseCategoryName.trim());
-      
-      const categoriesRef = doc(db, 'categories', currentUser.uid);
-      await setDoc(categoriesRef, updatedCategories);
-      
-      setBaseCategory(newBaseCategoryName.trim());
-      setNewBaseCategoryName('');
-      setShowNewBaseCategoryModal(false);
-    } catch (error) {
-      console.error('Error creating base category:', error);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!amount || !category || !subcategory || !baseCategory) return;
+    if (!amount || !reason || !category || !subcategory || !baseCategory) return;
 
     setLoading(true);
     try {
       const expenseData = {
         amount: parseFloat(amount),
+        reason,
         category,
         subcategory,
         baseCategory,
@@ -175,6 +167,7 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
       await addDoc(expensesRef, expenseData);
       
       setAmount('');
+      setReason('');
       setCategory('');
       setSubcategory('');
       setBaseCategory('');
@@ -207,9 +200,6 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
         </div>
         
         <form onSubmit={handleSubmit} className="expense-form">
-          <p style={{ fontSize: '0.9rem', color: '#6b7280', marginBottom: '1rem' }}>
-            Select Category → Subcategory → Base Category (e.g., Food & Drinks → Fast Food → KFC)
-          </p>
           <div className="form-group">
             <label>Amount (₹)</label>
             <input
@@ -219,6 +209,33 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
               placeholder="Enter amount"
               required
             />
+          </div>
+          
+          <div className="form-group" style={{ position: 'relative' }}>
+            <label>Reason</label>
+            <input
+              type="text"
+              value={reason}
+              onChange={(e) => handleReasonChange(e.target.value)}
+              placeholder="Type reason (e.g., KFC, Netflix, Uber)"
+              required
+              onFocus={() => reason.trim() && setShowReasonDropdown(filteredBaseCategories.length > 0)}
+              onBlur={() => setTimeout(() => setShowReasonDropdown(false), 200)}
+            />
+            {showReasonDropdown && filteredBaseCategories.length > 0 && (
+              <div className="reason-dropdown">
+                {filteredBaseCategories.map((item, index) => (
+                  <div
+                    key={index}
+                    className="reason-dropdown-item"
+                    onClick={() => handleReasonSelect(item)}
+                  >
+                    <div className="reason-item-name">{item.baseCategory}</div>
+                    <div className="reason-item-path">{item.category} → {item.subcategory}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           
           <div className="form-group">
@@ -232,28 +249,26 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
               {getAllCategories().map(cat => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
-              <option value="NEW">+ New Category</option>
             </select>
           </div>
           
-          {category && category !== 'NEW' && (
+          {category && (
             <div className="form-group">
-              <label>Subcategory</label>
+              <label>Sub Category</label>
               <select
                 value={subcategory}
                 onChange={(e) => handleSubcategoryChange(e.target.value)}
                 required
               >
-                <option value="">Select Subcategory</option>
+                <option value="">Select Sub Category</option>
                 {getSubcategoriesForCategory(category).map(sub => (
                   <option key={sub} value={sub}>{sub}</option>
                 ))}
-                <option value="NEW">+ New Subcategory</option>
               </select>
             </div>
           )}
           
-          {subcategory && subcategory !== 'NEW' && (
+          {subcategory && (
             <div className="form-group">
               <label>Base Category</label>
               <select
@@ -265,7 +280,6 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
                 {getBaseCategoriesForSubcategory(category, subcategory).map(base => (
                   <option key={base} value={base}>{base}</option>
                 ))}
-                <option value="NEW">+ New Base Category</option>
               </select>
             </div>
           )}
@@ -303,119 +317,7 @@ const AddExpenseModal = ({ isOpen, onClose, onExpenseAdded }) => {
         </form>
       </motion.div>
       
-      {showNewCategoryModal && (
-        <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div className="modal-content" style={{ maxWidth: '400px' }}>
-            <div className="modal-header">
-              <h3>Create New Category</h3>
-              <button onClick={() => setShowNewCategoryModal(false)} className="close-btn">
-                <X size={20} />
-              </button>
-            </div>
-            <div style={{ padding: '20px' }}>
-              <div className="form-group">
-                <label>Category Name</label>
-                <input
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="Enter category name"
-                  autoFocus
-                />
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
-                <button 
-                  onClick={() => setShowNewCategoryModal(false)}
-                  className="btn-cancel"
-                >
-                  Cancel
-                </button>
-                <button onClick={createNewCategory} className="btn-submit">
-                  Create
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {showNewSubcategoryModal && (
-        <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div className="modal-content" style={{ maxWidth: '400px' }}>
-            <div className="modal-header">
-              <h3>Create New Subcategory</h3>
-              <button onClick={() => setShowNewSubcategoryModal(false)} className="close-btn">
-                <X size={20} />
-              </button>
-            </div>
-            <div style={{ padding: '20px' }}>
-              <p style={{ fontSize: '0.9rem', color: '#6b7280', marginBottom: '1rem' }}>
-                Adding to: {selectedCategoryForNewSub}
-              </p>
-              <div className="form-group">
-                <label>Subcategory Name</label>
-                <input
-                  type="text"
-                  value={newSubcategoryName}
-                  onChange={(e) => setNewSubcategoryName(e.target.value)}
-                  placeholder="Enter subcategory name"
-                  autoFocus
-                />
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
-                <button 
-                  onClick={() => setShowNewSubcategoryModal(false)}
-                  className="btn-cancel"
-                >
-                  Cancel
-                </button>
-                <button onClick={createNewSubcategory} className="btn-submit">
-                  Create
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {showNewBaseCategoryModal && (
-        <div className="modal-overlay" style={{ zIndex: 1100 }}>
-          <div className="modal-content" style={{ maxWidth: '400px' }}>
-            <div className="modal-header">
-              <h3>Create New Base Category</h3>
-              <button onClick={() => setShowNewBaseCategoryModal(false)} className="close-btn">
-                <X size={20} />
-              </button>
-            </div>
-            <div style={{ padding: '20px' }}>
-              <p style={{ fontSize: '0.9rem', color: '#6b7280', marginBottom: '1rem' }}>
-                Adding to: {category} → {subcategory}
-              </p>
-              <div className="form-group">
-                <label>Base Category Name</label>
-                <input
-                  type="text"
-                  value={newBaseCategoryName}
-                  onChange={(e) => setNewBaseCategoryName(e.target.value)}
-                  placeholder="Enter base category name"
-                  autoFocus
-                />
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
-                <button 
-                  onClick={() => setShowNewBaseCategoryModal(false)}
-                  className="btn-cancel"
-                >
-                  Cancel
-                </button>
-                <button onClick={createNewBaseCategory} className="btn-submit">
-                  Create
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+
     </div>
   );
 };
