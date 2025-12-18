@@ -8,6 +8,7 @@ import SavingGoals from './pages/SavingGoals';
 import Reminders from './pages/Reminders';
 import CategoryManagement from './pages/CategoryManagement';
 import Settings from './pages/Settings';
+import SplitBills from './pages/SplitBills';
 
 const ProtectedRoute = ({ children }) => {
   const { currentUser } = useAuth();
@@ -67,7 +68,7 @@ function App() {
             } />
             <Route path="/split-bills" element={
               <ProtectedRoute>
-                <div>Split Bills - Coming Soon</div>
+                <SplitBills />
               </ProtectedRoute>
             } />
           </Routes>
